@@ -1,0 +1,38 @@
+{
+  "clap_template": {
+    "peak": 0.1551,
+    "crest": 5.9157,
+    "kurtosis": 12.3695,
+    "centroid_khz": 2.0759,
+    "flatness": 0.4154,
+    "zcr": 0.15,
+    "hf_ratio": 0.4297,
+    "attack": 0.0503,
+    "decay_ratio": 0.2573
+  },
+  "snap_template": {
+    "peak": 0.0707,
+    "crest": 5.3919,
+    "kurtosis": 10.0369,
+    "centroid_khz": 3.4233,
+    "flatness": 0.5276,
+    "zcr": 0.3905,
+    "hf_ratio": 0.7009,
+    "attack": 0.0352,
+    "decay_ratio": 0.3889
+  },
+  "trigger_count": 75,
+  "bartan_reject_count": 1005,
+  "typing_reject_count": 0,
+  "noise_reject_count": 270,
+  "clap_enabled": true,
+  "chutki_enabled": true,
+  "voice_wake_enabled": true,
+  "standby_preload": true,
+  "voice_threshold": 0.35,
+  "voice_gain": 2.5,
+  "night_stealth_enabled": true,
+  "hud_pill_enabled": true,
+  "chime_enabled": true,
+  "adaptive_enabled": true
+}
