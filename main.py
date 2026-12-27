@@ -2381,6 +2381,7 @@ class JarvisLive:
             active = self.desktop.active
             if not active or active.stopped.is_set() or active.session is not self.session or active.token not in question:
                 return False
+            self._last_desktop_vision_at = time.monotonic()
         b64 = _b64.b64encode(img_b).decode("ascii")
         print(f"[Vision] 📤 {len(img_b):,} bytes (angle={angle}) → main session")
 
@@ -2494,8 +2495,9 @@ class JarvisLive:
                                 input_turn.update(" ".join(in_buf), getattr(sc.input_transcription, "finished", False))
                                 if getattr(sc.input_transcription, "finished", False):
                                     from core import confirm
+                                    addressed = bool(re.match(r"^(?:hey\s+)?jarvis\b", local_turn.fold(input_turn.text)))
                                     if local_input and (local_turn.is_stop(input_turn.text) or (
-                                            self.desktop.active and not input_turn.claimed
+                                            self.desktop.active and not input_turn.claimed and addressed
                                             and confirm.classify_reply(input_turn.text) is None)):
                                         self.desktop.stop()
                                     if local_input and confirm.reply(" ".join(in_buf), since=getattr(self, "_confirmation_voice_since", None)):

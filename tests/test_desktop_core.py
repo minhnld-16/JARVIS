@@ -404,3 +404,127 @@ class DesktopTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(self.controller.active)
         await self.act('finish "done"', self.controller.active.token)
         self.assertIsNone(self.controller.active)
+
+    async def test_multistep_plan_echo_and_premature_finish(self):
+        self.config.return_value["desktop_auto"] = True
+        self.surface.hints.return_value = [("Button", "Seven", 50, 30)]
+        self.surface.target.return_value = "Seven"
+        token = await self.start("Mở Calculator, bấm 7, rồi bấm 8.")
+        self.assertTrue(self.controller.active.multi_step)
+        self.assertEqual(self.controller.active.max_steps, 80)
+        # First mutating action before plan is nudged once
+        _, img = await self.act("click @1", token)
+        self.assertIn("Plan required first", img[2])
+        self.backend.post.assert_not_called()
+        # Recording plan logs to UI and echoes Plan on next frames
+        _, img = await self.act('plan "1. Mở Calculator | 2. Bấm 7 | 3. Bấm 8"', self.controller.active.token)
+        self.assertIn("Plan recorded", img[2])
+        self.assertIn("Plan: 1. Mở Calculator | 2. Bấm 7 | 3. Bấm 8", img[2])
+        self.assertTrue(any("Kế hoạch:" in str(c.args[0]) for c in self.controller.ui.write_log.call_args_list))
+        # Execute 1 action -> premature finish refused once for multi_step
+        _, img = await self.act("click @1", self.controller.active.token)
+        self.assertIn("Done (1):", img[2])
+        self.assertIn("Goal: Mở Calculator, bấm 7, rồi bấm 8.", img[2])
+        _, img = await self.act("finish", self.controller.active.token)
+        self.assertIn("only 1 action(s)", img[2])
+        self.assertIsNotNone(self.controller.active)
+        # Execute 2nd action -> finish allowed
+        await self.act("press 8", self.controller.active.token)
+        await self.act("finish", self.controller.active.token)
+        self.assertIsNone(self.controller.active)
+
+    async def test_cross_turn_anaphora_injects_previous_context(self):
+        self.config.return_value["desktop_auto"] = True
+        token = await self.start("Bấm nút 7 trong Calculator")
+        await self.act("click 50 30", token)
+        await self.act("finish", self.controller.active.token)
+        self.assertIsNotNone(self.controller.last_run_summary)
+        self.controller.arm("Sao chép xong câu trả lời đó thì mở Notepad, dán vào và lưu thành file test_jarvis.txt.", self.live)
+        _, img = await self.controller.call({"command": "observe"}, self.live)
+        self.assertIn("Previous task context:", img[2])
+        self.assertIn("Bấm nút 7 trong Calculator", img[2])
+
+    async def test_ai_translate_enables_send_requested(self):
+        self.config.return_value["desktop_auto"] = True
+        self.surface.target.return_value = "Hỏi Gemini"
+        token = await self.start('Tìm "Python" trên Wikipedia, đổi sang tiếng Anh, chép đoạn đầu, sang Gemini nhờ dịch ra tiếng Việt.')
+        self.assertTrue(self.controller.active.send_requested)
+        await self.act('plan "1. Wiki | 2. EN | 3. Copy | 4. Gemini"', token)
+        _, img = await self.act("press enter", self.controller.active.token)
+        self.assertIn("Input sent", img[2])
+
+    async def test_four_digit_at_id_gives_recoverable_pixel_hint(self):
+        self.config.return_value["desktop_auto"] = True
+        token = await self.start("Bấm nút phát trên Spotify")
+        _, img = await self.act("click @1096", token)
+        self.assertIn("omit '@'", img[2])
+        self.assertIsNotNone(self.controller.active)
+        self.backend.post.assert_not_called()
+
+    async def test_key_value_command_normalization_and_none_parse_feedback(self):
+        self.config.return_value["desktop_auto"] = True
+        token = await self.start("Nhập tên file test_jarvis.txt vào hộp thoại và bấm lưu")
+        _, img = await self.act("click x=50 y=30", token)
+        self.assertIn("Input sent", img[2])
+        _, img = await self.act('type text="test_jarvis.txt"', self.controller.active.token)
+        self.assertIn("Input sent", img[2])
+        typed = "".join(c.args[0].text for c in self.backend.post.call_args_list if c.args[0].kind == "unicode")
+        self.assertEqual(typed, "test_jarvis.txt")
+        _, img = await self.act("click foo bar", self.controller.active.token)
+        self.assertIn("Invalid command", img[2])
+        _, img = await self.act("double click 50, 30", self.controller.active.token)
+        self.assertIn("Input sent", img[2])
+        self.assertEqual(desktop._normalize_command('type "ha noi" into @33'), 'type "ha noi"')
+        self.assertEqual(desktop._normalize_command('hotkey "win+downarrow"'), "press win+down")
+
+    async def test_plan_trailing_chained_action_is_rejected_loudly(self):
+        self.config.return_value["desktop_auto"] = True
+        token = await self.start("Mở Notepad, dán vào rồi lưu thành file test.txt")
+        _, img = await self.act('plan "1) Mở Notepad 2) Dán 3) Lưu" | press win', token)
+        self.assertIn("NOT executed", img[2])
+        self.assertEqual(self.controller.active.plan, "1) Mở Notepad 2) Dán 3) Lưu")
+        self.backend.post.assert_not_called()
+
+    async def test_empty_clipboard_copy_and_paste_feedback(self):
+        self.config.return_value["desktop_auto"] = True
+        with patch("core.desktop._clipboard_char_count", return_value=0):
+            token = await self.start("Chép đoạn đầu rồi dán vào Notepad")
+            await self.act('plan "1) Copy 2) Paste"', token)
+            _, img = await self.act("press ctrl+c", self.controller.active.token)
+            self.assertIn("STILL EMPTY (0 chars)", img[2])
+            _, img = await self.act("press ctrl+v", self.controller.active.token)
+            self.assertIn("pasted NOTHING", img[2])
+
+    async def test_wait_command_is_safe_and_non_mutating(self):
+        self.config.return_value["desktop_auto"] = True
+        token = await self.start("Mở Spotify, tìm một bài rồi phát")
+        await self.act('plan "1) Mở Spotify 2) Phát"', token)
+        _, img = await self.act("wait 500", self.controller.active.token)
+        self.assertIn("Waited 0.5s", img[2])
+        self.assertIsNotNone(self.controller.active)
+        self.backend.post.assert_not_called()
+
+    async def test_chained_type_command_is_blocked_cleanly(self):
+        self.config.return_value["desktop_auto"] = True
+        token = await self.start("Mở Notepad, gõ test rồi lưu")
+        await self.act('plan "1) Mở Notepad 2) Lưu"', token)
+        _, img = await self.act('type "Notepad", press enter', self.controller.active.token)
+        self.assertIn("do NOT chain another action", img[2])
+        self.backend.post.assert_not_called()
+
+    def test_local_turn_multistep_shorthand_typos_unaccented(self):
+        for prompt in (
+            'Mở ChatGPT trong Cốc Cốc, chat mới, hỏi "Gợi ý 3 món ăn tối", bấm gửi, chờ trả lời xong rồi sao chép câu trả lời.',
+            'Sao chép xong câu trả lời đó thì mở Notepad, dán vào và lưu thành file test_jarvis.txt.',
+            'Mở YouTube trong Cốc Cốc, tìm "nhạc lofi", mở video đầu tiên, chỉnh tốc độ 1.25, bật phụ đề nếu có rồi toàn màn hình.',
+            'Tìm "Python" trên Wikipedia, đổi sang tiếng Anh, chép đoạn đầu, sang Gemini nhờ dịch ra tiếng Việt.',
+            'Mở Spotify, tìm một bài, phát, chỉnh âm lượng nhỏ lại, thu nhỏ Spotify rồi mở Calculator tính 125 x 8.',
+            'Mở ChatGPT, gửi một câu hỏi dài, đang trả lời thì dừng lại, sửa câu hỏi rồi gửi lại.',
+            'mo coc coc vao yt tim nhac chill roi tat tieng',
+            'vao cc mo gg tim thoi tiet ha noi roi bam tab hinh anh',
+            'bat caculator tinh 45 x 12 xong thu nho no',
+            'mo notepd go xin chao jarvis roi luu thanh file test_note.txt',
+            'qua chatgbt hoi 2+2 bang may roi chep cai do dan vao np',
+            'len wikipeda tim Ha Noi sau do doi ngon ngu sang tieng Anh',
+        ):
+            self.assertTrue(local_turn.desktop_request(prompt), f"Should arm: {prompt}")

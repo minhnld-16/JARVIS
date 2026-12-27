@@ -73,29 +73,40 @@ def desktop_request(text):
             return False
         return True
     if re.match(r"^(?:dong|tat|thu nho|phong to|khoi phuc|close|minimize|maximize|restore) "
-                r"(?:bot |cac |lai )?(?:tab|the|ung dung|app|phan mem|cua so|trinh duyet|chrome|edge|firefox|calculator|paint|notepad|file explorer|settings)\b", words):
+                r"(?:bot |cac |lai )?(?:tab|the|ung dung|app|phan mem|cua so|trinh duyet|chrome|coc ?coc|cc|edge|firefox|calculator|caculator|calc|paint|notepad|notepd|np|spotify|spotfy|sp|file explorer|settings)\b", words):
         return True
-    if re.match(r"^(?:tao lai|thu lai|regenerate|sao chep|chep link|copy|sua (?:prompt|tin nhan|cau hoi|van ban)|"
-                r"edit (?:prompt|message)|dung tao|ngung tao|stop generating|hoi tiep|follow up|"
-                r"tam dung|pause|phat tiep|tua (?:toi|lui|den|video)|seek|bo qua quang cao|skip ad|"
-                r"video tiep theo|next video|quay lai|go back|sang trang|next page|tim trong trang|"
+    if re.match(r"^(?:tao lai|thu lai|regenerate|sao chep|chep|copy|dan|paste|"
+                r"sua (?:prompt|tin nhan|cau hoi|van ban)|edit (?:prompt|message)|"
+                r"dung tao|ngung tao|stop generating|hoi tiep|follow up|"
+                r"tam dung|pause|phat tiep|phat nhac|tua (?:toi|lui|den|video)|seek|"
+                r"bo qua quang cao|skip ad|video tiep theo|next video|quay lai|go back|"
+                r"sang trang|next page|tim trong trang|luu (?:file|tep|thanh)|"
                 r"nhan (?:enter|shift enter|esc|escape|tab|phim)|shift enter|xuong dong|them dong|"
                 r"chuyen (?:tab|sang)|tat tieng|bat tieng|mute|unmute)\b", words):
         return True
+    if re.match(r"^(?:vao|len|qua|sang|chuyen qua|nho|hoi|tinh)\s+\S", words):
+        if re.search(
+            r"\b(?:chrome|coc ?coc|cc|edge|firefox|chatgpt|chatgbt|gpt|gemini|youtube|youtobe|yt|"
+            r"google|gg|bing|duckduckgo|ddg|wikipedia|wikipeda|wiki|github|gh|perplexity|"
+            r"spotify|spotfy|sp|notepad|notepd|np|calculator|caculator|calc|paint|settings|"
+            r"file explorer|explorer|tab|trinh duyet|ung dung|app|may tinh)\b",
+            orig_words,
+        ):
+            return True
     if re.match(r"^(?:gui|send|submit) (?:cau hoi|prompt|tin nhan|loi nhac|yeu cau)\b", words):
         return True
-    if re.match(r"^(?:gui|send) .+\b(?:cho|doi|wait|tren|trong|vao|chatgpt|gemini|perplexity|chrome)\b", words):
+    if re.match(r"^(?:gui|send) .+\b(?:cho|doi|wait|tren|trong|vao|chatgpt|chatgbt|gemini|perplexity|chrome|coc ?coc)\b", words):
         return True
     if re.match(r"^tim (?:kiem )?(?:video )?.*\byou ?tube\b", words):
         return True
-    if re.match(r"^tim (?:repo|kiem)\b.*\b(?:google|bing|duckduckgo|wikipedia|github|perplexity|chrome|trinh duyet)\b", words):
+    if re.match(r"^tim\b.*\b(?:google|gg|bing|duckduckgo|ddg|wikipedia|wikipeda|wiki|github|gh|perplexity|youtube|youtobe|yt|spotify|spotfy|chrome|coc ?coc|trinh duyet)\b", orig_words):
         return True
     if re.match(r"^(?:mo|open|launch|khoi dong|truy cap) \S", words):
         if re.search(r"\b(?:bang chuot|thanh tim kiem|cuon man hinh)\b", words):
             return True
         return not re.match(r"^(?:mo|open) (?:bai|nhac|playlist|radio|video|den|dieu hoa|camera|micro|khoa|"
                             r"bluetooth|wifi|am luong|che do|live|ta|phong|hinh|dau)\b", words)
-    if re.match(r"^(?:bat|vao|chay) (?:ung dung|phan mem|app|trang web|chrome|google|chatgpt|gemini|youtube|bing|duckduckgo|wikipedia|github|perplexity|spotify)\b", words):
+    if re.match(r"^(?:bat|vao|chay) (?:ung dung|phan mem|app|trang web|chrome|coc ?coc|cc|edge|firefox|google|gg|chatgpt|chatgbt|gpt|gemini|youtube|youtobe|yt|bing|duckduckgo|ddg|wikipedia|wikipeda|wiki|github|gh|perplexity|spotify|spotfy|sp|notepad|notepd|np|calculator|caculator|calc|paint|settings|file explorer|explorer)\b", words):
         return True
     if re.match(r"^(?:dung |su dung )?free ?fall (?:de )?(?:mo|dieu khien|nhin|tim|click|"
                 r"lam|thao tac|doi lenh|chuyen|viet|soan|go|nhap|bam|cuon|keo|sao chep)\b", words):
